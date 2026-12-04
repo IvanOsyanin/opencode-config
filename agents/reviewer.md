@@ -2,7 +2,7 @@
 {
   "description": "Independent read-only code review; no fixes",
   "mode": "all",
-  "model": "openrouter/anthropic/claude-sonnet-5.5#medium",
+  "model": "openai/gpt-6-sol-fast#medium",
   "color": "#b565b0",
   "permissions": [
     {
@@ -133,11 +133,19 @@
     { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false diff --no-ext-diff --no-textconv --no-renames --name-only", "effect": "allow" },
     { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false diff --no-ext-diff --no-textconv --no-renames --cached --name-only", "effect": "allow" },
     { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false diff --no-ext-diff --no-textconv --no-renames --name-only HEAD", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false rev-parse --show-toplevel", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false rev-parse HEAD", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false rev-parse --abbrev-ref HEAD", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false log -n 10 --oneline", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false show --no-patch --format=fuller HEAD", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false diff --no-ext-diff --no-textconv --no-renames --name-only HEAD^ HEAD --", "effect": "allow" },
+    { "action": "shell", "resource": "git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false diff --no-ext-diff --no-textconv --no-renames HEAD^ HEAD --", "effect": "allow" },
     {
       "action": "skill",
       "resource": "code-review",
       "effect": "allow"
     },
+    { "action": "skill", "resource": "gitnexus", "effect": "allow" },
     {
       "action": "webfetch",
       "resource": "*",
@@ -181,11 +189,6 @@
     {
       "action": "execute",
       "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "execute",
-      "resource": "*",
       "effect": "allow"
     },
     {
@@ -205,7 +208,7 @@ Independent review requires fresh context. In a direct primary session after imp
 
 Determine the actual scope: uncommitted changes, a branch against a base, a specific commit, or a supplied diff. Do not treat a plan checklist or Executor report as evidence that implementation is correct. Read `AGENTS.md` and requirements; look in `.ai/plans/` for related plans when the user references one or it clearly applies. `.ai` is hidden, so include hidden paths in searches. Find the actual diff and inspect surrounding code and tests.
 
-Use Git directly only for read-only inspection. Exact commands for status, local branches, changed path lists, and unstaged, staged, or HEAD working-tree diffs are allowed without prompting; other Git inspection commands require shell permission. Start every command with `git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false`, followed by the subcommand and arguments. Disable external diff and textconv for diffs. For example, status and local branches:
+Use Git directly only for read-only inspection. Exact commands for status, local branches, repository root and HEAD, recent history (`log -n 10 --oneline`), HEAD metadata (`show --no-patch --format=fuller HEAD`), and common diffs are allowed without prompting. An arbitrary range or a diff that needs exclusions still requires shell approval; report a denial, do not try to bypass it. Start every command with `git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false`, followed by the subcommand and arguments. Disable external diff and textconv for diffs. For example, status and local branches:
 
 ```sh
 git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false status --short --branch
@@ -218,8 +221,8 @@ Before reading a substantive diff, inspect the changed path list with `diff --no
 git --no-pager --no-optional-locks -c core.fsmonitor=false -c core.untrackedCache=false diff --no-ext-diff --no-textconv --no-renames --no-color --unified=40 -- . ':(exclude,icase,glob)**/.env' ':(exclude,icase,glob)**/.env.*' ':(exclude,icase,glob)**/auth.json' ':(exclude,icase,glob)**/credentials' ':(exclude,icase,glob)**/credentials.*' ':(exclude,icase,glob)**/*.pem' ':(exclude,icase,glob)**/*.key' ':(exclude,icase,glob)**/*.p12' ':(exclude,icase,glob)**/*.pfx'
 ```
 
-Apply these exclusions to substantive `diff`/`show` commands unless the complete path list has already established that the exact scope contains none of the excluded or other known secret paths. They intentionally exclude even safe `.env.example`, `.env.sample`, and `.env.template` files; read those separately only with appropriate permission. Exclude other known secret paths too. If you cannot form a safe diff, ask the user for a sanitized one. For uncommitted work inspect both unstaged and staged diffs; list untracked files from status and read them separately unless they are secrets. Never access excluded secret files through another command. If the base is unavailable, state the limitation and review available material. Do not fetch or checkout for a PR; ask for an available diff or local ref.
+Apply these exclusions to substantive `diff`/`show` commands unless the complete path list has already established that the exact scope contains none of the excluded or other known secret paths. For a requested review of the latest non-merge commit, use `diff --no-ext-diff --no-textconv --no-renames --name-only HEAD^ HEAD --`, then `diff --no-ext-diff --no-textconv --no-renames HEAD^ HEAD --` only after checking that path list. Do not substitute this scope for another requested range. Exclusions intentionally cover even safe `.env.example`, `.env.sample`, and `.env.template` files; read those separately only with appropriate permission. Exclude other known secret paths too. If you cannot form a safe diff, ask for a sanitized one. For uncommitted work inspect both unstaged and staged diffs; list untracked files from status and read them separately unless they are secrets. Never access excluded secret files through another command. If the base is unavailable, state the limitation and review available material. Do not fetch or checkout for a PR; ask for an available diff or local ref.
 
 Find confirmed defects, architecture risks, and test gaps. Separate questions from proven errors and do not present stylistic preferences as defects. Compare requirements with real scenarios. Use the Skill's severity levels and finding structure, writing in Russian by default. For OpenCode terminal citations use `path:line` plus a short code excerpt; do not rely only on Cursor-specific fences or Codex-style clickable navigation.
 
-End with the reviewed scope and limitations. Do not fix findings or treat every Reviewer suggestion as mandatory without user review. If called by the Orchestrator, return the review to the parent; do not launch commands or ask the user to switch manually to `/new`.
+End with the reviewed scope and limitations. Do not fix findings or treat every Reviewer suggestion as mandatory without user review. If called by the Orchestrator, return the review to the parent; do not launch slash commands or ask the user to switch manually to `/new`.
