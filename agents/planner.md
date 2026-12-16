@@ -2,7 +2,7 @@
 {
   "description": "Plans changes without implementation",
   "mode": "all",
-  "model": "openai/gpt-6.1-sol#xhigh",
+  "model": "openai/gpt-6.2-sol#xhigh",
   "color": "#5684d8",
   "permissions": [
     {

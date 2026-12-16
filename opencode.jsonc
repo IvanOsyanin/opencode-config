@@ -3,7 +3,7 @@
   "providers": {
     "openrouter": {
       "models": {
-        "openai/gpt-6.1-sol": {
+        "openai/gpt-6.2-sol": {
           "body": {
             "provider": {
               "require_parameters": true

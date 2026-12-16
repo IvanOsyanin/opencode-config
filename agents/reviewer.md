@@ -2,7 +2,7 @@
 {
   "description": "Independent read-only code review; no fixes",
   "mode": "all",
-  "model": "openai/gpt-6-sol-fast#medium",
+  "model": "openai/gpt-6.2-sol#high",
   "color": "#b565b0",
   "permissions": [
     {

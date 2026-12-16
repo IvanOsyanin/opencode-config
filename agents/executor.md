@@ -2,7 +2,7 @@
 {
   "description": "Applies an approved plan stage with GPT-6 Luna",
   "mode": "all",
-  "model": "openai/gpt-6-luna#medium",
+  "model": "openai/gpt-6-luna#high",
   "color": "#d89040",
   "permissions": [
     {
